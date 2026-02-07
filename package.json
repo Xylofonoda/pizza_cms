@@ -1,0 +1,27 @@
+{
+  "name": "pizza-cms",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "api:dev": "npm run dev -w @pizza-cms/api",
+    "web:dev": "npm run dev -w @pizza-cms/web",
+    "db:migrate": "npm run db:migrate -w @pizza-cms/api",
+    "db:studio": "npm run db:studio -w @pizza-cms/api"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}
