@@ -1,0 +1,231 @@
+// ─── Prisma Schema ── Pizza Restaurant CMS ──────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ──────────────────────────────────────────────────────────
+
+enum Role {
+  OWNER
+  MANAGER
+  DRIVER
+  WORKER
+}
+
+enum DeliveryStatus {
+  PENDING
+  DELIVERED
+  UNDELIVERED
+}
+
+enum InHouseOrderStatus {
+  PENDING
+  PREPARING
+  SERVED
+  PAID
+  CANCELLED
+}
+
+enum DayOfWeek {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+}
+
+enum MenuItemType {
+  SOUP
+  MEAL
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+}
+
+// ─── Models ─────────────────────────────────────────────────────────
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String
+  surname   String
+  password  String
+  role      Role     @default(WORKER)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  shifts                Shift[]
+  breaks                Break[]
+  createdReservations   Reservation[]   @relation("ReservationCreator")
+  createdInvites        InviteLink[]    @relation("InviteCreator")
+  usedInvite            InviteLink?     @relation("InviteUser")
+  driverDeliveries      DeliveryOrder[] @relation("DriverOrders")
+  createdDeliveryOrders DeliveryOrder[] @relation("DeliveryCreator")
+  createdInHouseOrders  InHouseOrder[]  @relation("InHouseOrderCreator")
+  spendings             Spending[]
+  earnings              Earning[]
+  createdShoppingItems  ShoppingItem[]  @relation("ShoppingItemCreator")
+  auditLogs             AuditLog[]
+}
+
+model InviteLink {
+  id        String    @id @default(uuid())
+  token     String    @unique
+  role      Role
+  createdBy String
+  creator   User      @relation("InviteCreator", fields: [createdBy], references: [id])
+  usedBy    String?   @unique
+  user      User?     @relation("InviteUser", fields: [usedBy], references: [id])
+  expiresAt DateTime
+  revokedAt DateTime?
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model RestaurantTable {
+  id           String        @id @default(uuid())
+  number       Int           @unique
+  label        String?
+  reservations Reservation[]
+}
+
+model Reservation {
+  id            String          @id @default(uuid())
+  tableId       String
+  table         RestaurantTable @relation(fields: [tableId], references: [id])
+  customerName  String
+  customerPhone String?
+  date          DateTime        @db.Date
+  startTime     String // "HH:mm" — e.g. "17:30"
+  endTime       String // "HH:mm" — e.g. "19:00"
+  notes         String?
+  createdBy     String
+  creator       User            @relation("ReservationCreator", fields: [createdBy], references: [id])
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+}
+
+model Shift {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  punchIn   DateTime
+  punchOut  DateTime?
+  date      DateTime  @db.Date
+  breaks    Break[]
+  createdAt DateTime  @default(now())
+}
+
+model Break {
+  id        String    @id @default(uuid())
+  shiftId   String
+  shift     Shift     @relation(fields: [shiftId], references: [id])
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  startTime DateTime
+  endTime   DateTime?
+  isLunch   Boolean   @default(false)
+  createdAt DateTime  @default(now())
+}
+
+model ShoppingItem {
+  id          String   @id @default(uuid())
+  name        String
+  isChecked   Boolean  @default(false)
+  lastResetAt DateTime @default(now())
+  createdBy   String
+  creator     User     @relation("ShoppingItemCreator", fields: [createdBy], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model DailyMenu {
+  id        String          @id @default(uuid())
+  dayOfWeek DayOfWeek
+  weekStart DateTime        @db.Date
+  items     DailyMenuItem[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@unique([dayOfWeek, weekStart])
+}
+
+model DailyMenuItem {
+  id           String       @id @default(uuid())
+  dailyMenuId  String
+  dailyMenu    DailyMenu    @relation(fields: [dailyMenuId], references: [id], onDelete: Cascade)
+  type         MenuItemType
+  name         String
+  isCrossedOut Boolean      @default(false)
+  position     Int          @default(0)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+model Spending {
+  id        String   @id @default(uuid())
+  note      String
+  price     Float
+  createdBy String
+  creator   User     @relation(fields: [createdBy], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Earning {
+  id        String   @id @default(uuid())
+  note      String
+  amount    Float
+  date      DateTime @db.Date
+  createdBy String
+  creator   User     @relation(fields: [createdBy], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model DeliveryOrder {
+  id           String         @id @default(uuid())
+  clientName   String
+  orderDetails String
+  orderedAt    DateTime
+  address      String
+  status       DeliveryStatus @default(PENDING)
+  driverId     String?
+  driver       User?          @relation("DriverOrders", fields: [driverId], references: [id])
+  createdBy    String
+  creator      User           @relation("DeliveryCreator", fields: [createdBy], references: [id])
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+model InHouseOrder {
+  id           String             @id @default(uuid())
+  tableNumber  Int
+  orderDetails String
+  notes        String?
+  status       InHouseOrderStatus @default(PENDING)
+  createdBy    String
+  creator      User               @relation("InHouseOrderCreator", fields: [createdBy], references: [id])
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+model AuditLog {
+  id        String      @id @default(uuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id])
+  action    AuditAction
+  entity    String
+  entityId  String
+  changes   Json?
+  createdAt DateTime    @default(now())
+}
